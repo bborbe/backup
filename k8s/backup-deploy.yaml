@@ -92,6 +92,10 @@ spec:
           volumeMounts:
             - mountPath: /backup
               name: backup
+              # per-host ZFS datasets are mounted under /backup on the host; without
+              # propagation a dataset created after pod start is invisible and rsync
+              # writes into the parent dataset underneath the mount
+              mountPropagation: HostToContainer
             - mountPath: /tmp
               name: tmp
             - mountPath: /secret
