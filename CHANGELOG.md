@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: mount /backup with HostToContainer propagation so ZFS datasets created after pod start are visible (backups no longer land hidden in the parent dataset)
+
 ## v3.13.1
 
 - chore: remove stale vulnerability ignore IDs that no longer apply
