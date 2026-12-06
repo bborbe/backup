@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v3.14.0
 
 - fix: render k8s manifests with `teamvault-cli config parse` instead of the stale `teamvault-utils` `teamvault-config-parser`, whose disk cache stored an empty value on a failed fetch and later served it as a valid secret (blanked the `id_backup` SSH key on hell). Config path pinned to `~/.config/teamvault-cli/config.json`; the five `teamvault-utils` installs are dropped from `deps`, and `cmd/backup-rsync` reads the Sentry DSN via `teamvault-cli url`.
 
