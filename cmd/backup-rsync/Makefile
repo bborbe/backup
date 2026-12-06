@@ -2,7 +2,7 @@ export SENTRY_DSN_KEY=yqZjWq
 
 run:
 	@go run -mod=mod main.go \
-	-sentry-dsn="$(shell teamvault-url --teamvault-config ~/.teamvault.json --teamvault-key=${SENTRY_DSN_KEY})" \
+	-sentry-dsn="$(shell teamvault-cli --teamvault-config $(HOME)/.config/teamvault-cli/config.json url --teamvault-key=${SENTRY_DSN_KEY})" \
 	-backup-root-dir="/tmp/backup" \
 	-backup-host="hetzner-1.benjamin-borbe.de" \
 	-backup-user="bborbe" \
