@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: render k8s manifests with `teamvault-cli config parse` instead of the stale `teamvault-utils` `teamvault-config-parser`, whose disk cache stored an empty value on a failed fetch and later served it as a valid secret (blanked the `id_backup` SSH key on hell). Config path pinned to `~/.config/teamvault-cli/config.json`; the five `teamvault-utils` installs are dropped from `deps`, and `cmd/backup-rsync` reads the Sentry DSN via `teamvault-cli url`.
+
 ## v3.13.3
 
 - chore: update github.com/bborbe/collection to v1.21.9, github.com/bborbe/cron to v1.9.12, github.com/bborbe/errors to v1.7.1, github.com/bborbe/http to v1.28.2, github.com/bborbe/k8s to v1.17.0, github.com/bborbe/log to v1.7.10, github.com/bborbe/run to v1.13.0, github.com/bborbe/sentry to v1.11.1, github.com/bborbe/service to v1.12.2, github.com/bborbe/time to v1.27.30, github.com/bborbe/validation to v1.5.12, github.com/onsi/ginkgo/v2 to v2.35.0, k8s.io/apiextensions-apiserver to v0.37.3, k8s.io/apimachinery to v0.37.3, k8s.io/client-go to v0.37.3
