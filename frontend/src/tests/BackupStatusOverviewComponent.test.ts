@@ -247,8 +247,10 @@ describe('BackupStatusOverviewComponent', () => {
   });
 
   describe('layout', () => {
+    const localDate = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     const isoDaysAgo = (days: number) =>
-      new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+      localDate(new Date(Date.now() - days * 24 * 60 * 60 * 1000));
 
     it('lists critical hosts first, then warning, then healthy, each by name', async () => {
       const { backupApiClient } = await import('../lib/BackupApiClient.ts');
@@ -364,19 +366,40 @@ describe('BackupStatusOverviewComponent', () => {
     });
 
     it('keeps the host list on screen while a refresh is loading', async () => {
+      vi.useFakeTimers();
+      try {
+        const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+        vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": isoDaysAgo(0) });
+
+        const wrapper = mount(BackupStatusOverviewComponent);
+        await flushPromises();
+        expect(wrapper.findAll(".status-card")).toHaveLength(1);
+
+        // The 30-second refresh never answers; the existing tiles stay visible.
+        vi.mocked(backupApiClient.getStatus).mockReturnValue(new Promise(() => {}));
+        vi.advanceTimersByTime(30000);
+        await flushPromises();
+
+        expect(wrapper.find(".loading").exists()).toBe(false);
+        expect(wrapper.findAll(".status-card")).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not report a negative day count when a critical backup date is in the future', async () => {
       const { backupApiClient } = await import('../lib/BackupApiClient.ts');
-      vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": isoDaysAgo(0) });
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({
+        "a.example.com": isoDaysAgo(-1),
+      });
 
       const wrapper = mount(BackupStatusOverviewComponent);
       await flushPromises();
 
-      // A refresh that never answers keeps the component in its loading state.
-      vi.mocked(backupApiClient.getStatus).mockReturnValue(new Promise(() => {}));
-      void (wrapper.vm as unknown as { loadStatus: () => Promise<void> }).loadStatus();
-      await wrapper.vm.$nextTick();
-
-      expect(wrapper.find(".loading").exists()).toBe(false);
-      expect(wrapper.findAll(".status-card")).toHaveLength(1);
+      const headline = wrapper.get(".attention-headline").text();
+      expect(headline).toBe("1 of 1 host hasn\u2019t backed up with a backup date in the future");
+      expect(headline).not.toContain("-1");
+      expect(wrapper.get(".attention-detail").text()).toContain("in the future");
     });
   });
 });

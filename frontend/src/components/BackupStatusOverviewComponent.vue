@@ -108,14 +108,29 @@ async function loadStatus() {
   }
 }
 
-/** Whole days since the backup date, or null when there is no usable date. */
-function daysSince(date: string): number | null {
+/** Parses a backup date as a local calendar date, or null when it is missing or invalid. */
+function parseDate(date: string): Date | null {
   if (!date || date === "") return null;
 
-  const backupDate = new Date(date);
-  if (isNaN(backupDate.getTime())) return null;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (dateOnly) {
+    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+  }
 
-  return Math.floor((new Date().getTime() - backupDate.getTime()) / MS_PER_DAY);
+  const parsed = new Date(date);
+  if (isNaN(parsed.getTime())) return null;
+  return parsed;
+}
+
+/** Whole local calendar days since the backup date, or null when there is no usable date. */
+function daysSince(date: string): number | null {
+  const backupDate = parseDate(date);
+  if (!backupDate) return null;
+
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const backupUtc = Date.UTC(backupDate.getFullYear(), backupDate.getMonth(), backupDate.getDate());
+  return Math.round((todayUtc - backupUtc) / MS_PER_DAY);
 }
 
 function getStatusCategory(date: string): StatusCategory {
@@ -146,13 +161,13 @@ function formatDate(dateString: string): string {
 
 /** Calendar date of the backup, e.g. "Sun, Dec 13". Empty when there is none. */
 function formatAbsoluteDate(dateString: string): string {
-  if (daysSince(dateString) === null) return "";
+  const backupDate = parseDate(dateString);
+  if (!backupDate) return "";
 
-  return new Date(dateString).toLocaleDateString("en-US", {
+  return backupDate.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
-    timeZone: "UTC",
   });
 }
 
@@ -199,8 +214,15 @@ const attention = computed(() => {
 
   if (never === 0 && dates.size === 1) {
     const first = dated[0];
+    const days = daysSince(first.lastBackup);
+    if (days !== null && days < 0) {
+      return {
+        headline: `${subject} with a backup date in the future`,
+        detail: `The last backup is dated ${first.absolute}, which is in the future.`,
+      };
+    }
     return {
-      headline: `${subject} in ${daysSince(first.lastBackup)} days`,
+      headline: `${subject} in ${days} days`,
       detail:
         critical.length === 1
           ? `Last succeeded on ${first.absolute}.`

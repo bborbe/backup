@@ -14,8 +14,10 @@ vi.mock("../lib/BackupApiClient.ts", () => {
 });
 
 describe('DashboardPage', () => {
+  const localDate = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   const isoDaysAgo = (days: number) =>
-    new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+    localDate(new Date(Date.now() - days * 24 * 60 * 60 * 1000));
 
   const mountWithHosts = async () => {
     const { backupApiClient } = await import('../lib/BackupApiClient.ts');
