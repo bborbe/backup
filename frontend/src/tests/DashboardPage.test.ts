@@ -88,7 +88,7 @@ describe('DashboardPage', () => {
   });
 
   it('counts a backup dated today as healthy just after local midnight', async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(new Date(2026, 11, 19, 0, 30, 0));
       const { backupApiClient } = await import('../lib/BackupApiClient.ts');

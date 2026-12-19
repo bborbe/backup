@@ -366,7 +366,7 @@ describe('BackupStatusOverviewComponent', () => {
     });
 
     it('keeps the host list on screen while a refresh is loading', async () => {
-      vi.useFakeTimers();
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
         const { backupApiClient } = await import('../lib/BackupApiClient.ts');
         vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": isoDaysAgo(0) });
@@ -403,7 +403,7 @@ describe('BackupStatusOverviewComponent', () => {
     });
 
     it('keeps existing tiles visible and shows an error banner when a background refresh fails', async () => {
-      vi.useFakeTimers();
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
         const { backupApiClient } = await import('../lib/BackupApiClient.ts');
         vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": isoDaysAgo(0) });
@@ -425,7 +425,7 @@ describe('BackupStatusOverviewComponent', () => {
     });
 
     it('treats a backup dated today as healthy just after local midnight', async () => {
-      vi.useFakeTimers();
+      vi.useFakeTimers({ toFake: ['Date'] });
       try {
         vi.setSystemTime(new Date(2026, 11, 19, 0, 30, 0));
         const { backupApiClient } = await import('../lib/BackupApiClient.ts');
