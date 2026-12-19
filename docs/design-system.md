@@ -4,51 +4,55 @@ This design system provides a comprehensive guide for creating professional, con
 
 ## Color Palette
 
-### Core Colors
+The dashboard uses the **house dark palette** shared by every local web UI — nine base tokens, declared once in `frontend/src/App.vue`. Do not invent colours; derive what you need from these.
+
 ```css
-/* Primary Backgrounds */
---bg-primary: #1a1a1a;           /* Main app background */
---bg-secondary: #252525;         /* Sidebar/header background */
---bg-tertiary: #2d2d2d;          /* Card/panel background */
---bg-quaternary: #363636;        /* Elevated elements */
-
-/* Interactive Backgrounds */
---bg-hover: #3a3a3a;            /* Hover state background */
---bg-active: #404040;           /* Active state background */
---bg-selected: #2d4a6b;         /* Selected state background */
-
-/* Text Colors */
---text-primary: #ffffff;         /* Primary text (headers, important content) */
---text-secondary: #b4b4b4;       /* Secondary text (descriptions, labels) */
---text-muted: #7a7a7a;          /* Muted text (timestamps, less important) */
---text-inverse: #1a1a1a;        /* Text on light backgrounds */
-
-/* Border Colors */
---border-primary: #3a3a3a;      /* Main borders and dividers */
---border-secondary: #2d2d2d;    /* Subtle borders */
---border-accent: #4a4a4a;       /* Highlighted borders */
-
-/* Status Colors */
---status-success: #00d4aa;      /* Success/positive states */
---status-success-bg: #0d2818;   /* Success background */
---status-success-border: #1a4731; /* Success border */
-
---status-warning: #ff9500;      /* Warning states */
---status-warning-bg: #2d1a00;   /* Warning background */
---status-warning-border: #4a2c00; /* Warning border */
-
---status-error: #ff4757;        /* Error/negative states */
---status-error-bg: #2d0a0d;     /* Error background */
---status-error-border: #4a141a; /* Error border */
-
-/* Interactive Colors */
---accent-primary: #4a9eff;      /* Primary actions, links */
---accent-primary-hover: #3d8bef; /* Primary hover state */
---accent-primary-active: #2d7adf; /* Primary active state */
-
---accent-secondary: #6c757d;    /* Secondary actions */
---accent-secondary-hover: #5a6268; /* Secondary hover state */
+:root {
+  color-scheme: dark;
+  --bg: #111418;      /* page background */
+  --panel: #1a1f26;   /* card / raised surface */
+  --border: #2a3038;  /* hairlines and card edges */
+  --text: #e8edf2;    /* primary text */
+  --muted: #8b95a3;   /* labels, secondary metadata */
+  --accent: #4f8cff;  /* interactive: buttons, links */
+  --ok: #38c172;      /* healthy */
+  --warn: #d08b5b;    /* warning */
+  --err: #e55b5b;     /* critical / failure */
+}
 ```
+
+`color-scheme: dark` is load-bearing: it makes the browser render scrollbars and form controls dark too.
+
+The status colours carry meaning — `--ok` / `--warn` / `--err` describe an outcome and are never used decoratively.
+
+### Semantic tokens
+
+Components use the semantic names below. Each is defined in terms of the base palette (`color-mix` for tints and hover shades), so changing a base token restyles the whole dashboard.
+
+| Token | Built from | Used for |
+|---|---|---|
+| `--bg-primary` | `--bg` | Page background |
+| `--bg-secondary` | `--bg` + `--panel` | Header |
+| `--bg-tertiary` | `--panel` | Tiles, summary strip |
+| `--bg-quaternary`, `--bg-hover`, `--bg-active` | `--panel` + `--border` | Hover and pressed surfaces |
+| `--bg-selected` | `--accent` tint | Hover on the backup action |
+| `--text-primary` | `--text` | Hostnames, counts |
+| `--text-secondary`, `--text-muted` | `--muted` | Domains, dates, labels |
+| `--border-primary`, `--border-secondary` | `--border` | Tile and strip edges |
+| `--border-accent` | `--border` + `--muted` | Emphasised outline |
+| `--status-success`, `--status-warning`, `--status-error` | `--ok`, `--warn`, `--err` | Status text, tile edge, distribution bar |
+| `--status-*-bg`, `--status-*-border` | 12% / 40% tint of the status colour | Banner and message backgrounds |
+| `--accent-primary` (+ `-hover`, `-active`) | `--accent` | Primary button |
+
+## Dashboard Layout
+
+- **Full width.** The page uses the whole viewport with `--spacing-xl` side padding; the header, summary strip, banner and tile grid share the same left and right edges.
+- **Summary strip.** One panel: the host count on the left, the status filter on the right, and a distribution bar underneath.
+- **Status filter.** A labelled row of pill buttons — All, Critical, Warning, Healthy — each with its host count. Exactly one is selected; the selected pill takes its status colour. The banner's "Show only these" selects Critical.
+- **Attention banner.** Shown only while at least one host is critical. It states how many hosts are affected and, when they all stopped on the same day, says so.
+- **Host tiles.** `repeat(auto-fill, minmax(330px, 1fr))`. A tile is one row: a 3px status-coloured left edge, the short hostname in bold with the domain muted, then the relative age and the calendar date. Critical hosts come first, then warning, then healthy; by name within each.
+- **Status is shown once** — by the tile edge and the colour of the relative age. No separate dot or pill.
+- **Actions are quiet.** Backup and cleanup are outline icon buttons with a tooltip and an `aria-label`. Cleanup turns red only on hover, so the destructive action is never the loudest thing on the page.
 
 ## Typography
 
@@ -142,23 +146,10 @@ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
 - **Border Radius**: `--radius-md`
 
 ### Status Indicators
-- **Success**: Green theme colors for completed/healthy states
-- **Warning**: Orange theme colors for attention-needed states  
-- **Error**: Red theme colors for failed/critical states
-- **Neutral**: Gray theme colors for pending/unknown states
-
-### Status Pills
-- **Background**: Status-specific background colors with borders
-- **Text**: Uppercase, small font with letter spacing
-- **Padding**: `4px 8px` with small border radius
-- **States**: Success (green), Warning (orange), Error (red)
-
-### Metric Cards
-- **Layout**: Centered content with large numbers and small labels
-- **Number**: Large font size (1.875rem) with bold weight
-- **Label**: Small uppercase text with letter spacing
-- **Colors**: Financial color coding for positive/negative values
-- **Hover**: Lift effect with shadow and border color change
+- **Healthy**: `--ok` — backed up today
+- **Warning**: `--warn` — last backup yesterday
+- **Critical**: `--err` — last backup two or more days ago, or none at all
+- Shown as the tile's left edge and the colour of the relative age; see Dashboard Layout
 
 ### Data Tables
 - **Row Height**: 2.5rem for optimal density
@@ -214,27 +205,24 @@ All design tokens are implemented as CSS custom properties (CSS variables) for c
 ## Implementation Status
 
 ### ✅ Completed Features
-- **Professional Color System**: Dark theme with 30+ color variables including financial colors
+- **Color System**: House dark palette (nine base tokens) with semantic tokens derived from it
 - **Typography Hierarchy**: 8 font sizes, 4 weights, 3 line heights
 - **8px Grid System**: Consistent spacing using 8px base unit
 - **Data Table Design**: Professional dense layouts inspired by financial interfaces
-- **Status Pills**: Color-coded status badges with professional styling
-- **Metric Dashboard Cards**: Large number displays with color-coded values
+- **Summary Strip**: Host count, a one-of-four status filter with counts, and a distribution bar
 - **Financial Color Coding**: Green/red for positive/negative values
 - **Micro-interactions**: Hover effects, transforms, and smooth animations
-- **Status Indicators**: Color-coded status dots with hover animations
 - **Professional Buttons**: 3D hover effects with slide animations
 - **Responsive Grid**: Mobile-first grid system with breakpoints
 
 ### 🎨 Design System Features
-- **30+ Color Variables**: Backgrounds, status, financial, and interactive colors
+- **House Palette**: Nine base colours; backgrounds, status and interactive tokens derive from them
 - **Typography Scale**: 8 font sizes + 4 font weights + 3 line heights  
 - **Spacing System**: 7 spacing variables + 10 grid variables following 8px grid
 - **Border Radius**: 4 radius options for different component sizes
 - **Shadows**: 4 shadow levels for depth and hierarchy
 - **Transitions**: 3 transition speeds for consistent animations
 - **Table Components**: Row heights, cell padding, and border styling
-- **Metric Cards**: Specialized variables for dashboard metrics
 
 ### 📱 Responsive Breakpoints
 - Mobile: `< 768px`

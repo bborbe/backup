@@ -245,4 +245,225 @@ describe('BackupStatusOverviewComponent', () => {
     expect(classes).not.toContain("status-warning");
     expect(classes).not.toContain("status-error");
   });
+
+  describe('layout', () => {
+    const localDate = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const isoDaysAgo = (days: number) =>
+      localDate(new Date(Date.now() - days * 24 * 60 * 60 * 1000));
+
+    it('lists critical hosts first, then warning, then healthy, each by name', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({
+        "a-healthy.example.com": isoDaysAgo(0),
+        "z-critical.example.com": isoDaysAgo(6),
+        "m-warning.example.com": isoDaysAgo(1),
+        "b-critical.example.com": isoDaysAgo(6),
+      });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      expect(wrapper.findAll(".host-short").map((el) => el.text())).toEqual([
+        "b-critical",
+        "z-critical",
+        "m-warning",
+        "a-healthy",
+      ]);
+    });
+
+    it('splits the hostname into a short name and a muted domain', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({
+        "nuke-k3s-kafka-0.hm.example.com": isoDaysAgo(0),
+        "localhost": isoDaysAgo(0),
+      });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      expect(wrapper.findAll(".host-short").map((el) => el.text())).toEqual(["localhost", "nuke-k3s-kafka-0"]);
+      expect(wrapper.findAll(".host-domain").map((el) => el.text())).toEqual(["", ".hm.example.com"]);
+      expect(wrapper.findAll(".host-name").map((el) => el.attributes("title"))).toEqual([
+        "localhost",
+        "nuke-k3s-kafka-0.hm.example.com",
+      ]);
+    });
+
+    it('shows the relative age together with the calendar date', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "host1.example.com": "2024-01-01" });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      const meta = wrapper.get(".card-meta").text();
+      expect(meta).toContain("days ago");
+      expect(meta).toContain("Mon, Jan 1");
+    });
+
+    it('names the shared failure date when every critical host stopped on the same day', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({
+        "a.example.com": isoDaysAgo(6),
+        "b.example.com": isoDaysAgo(6),
+        "c.example.com": isoDaysAgo(0),
+      });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      expect(wrapper.get(".attention-headline").text()).toBe("2 of 3 hosts haven\u2019t backed up in 6 days");
+      expect(wrapper.get(".attention-detail").text()).toContain("they stopped together");
+    });
+
+    it('reports the oldest backup and hosts without any when critical hosts differ', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({
+        "old.example.com": isoDaysAgo(9),
+        "newer.example.com": isoDaysAgo(3),
+        "never.example.com": "",
+      });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      expect(wrapper.get(".attention-headline").text()).toBe("3 of 3 hosts haven\u2019t backed up in the last 2 days");
+      const detail = wrapper.get(".attention-detail").text();
+      expect(detail).toContain("Oldest backup: 9 days ago (old,");
+      expect(detail).toContain("1 has no backup at all.");
+    });
+
+    it('shows no attention banner while every host is healthy or warning', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({
+        "a.example.com": isoDaysAgo(0),
+        "b.example.com": isoDaysAgo(1),
+      });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      expect(wrapper.find(".attention-banner").exists()).toBe(false);
+    });
+
+    it('asks the page to show only critical hosts, and hides the button once it does', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({
+        "a.example.com": isoDaysAgo(6),
+        "b.example.com": isoDaysAgo(0),
+      });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      await wrapper.get(".attention-action").trigger("click");
+      expect(wrapper.emitted("show-critical")).toHaveLength(1);
+
+      await wrapper.setProps({ filters: { total: false, healthy: false, warning: false, critical: true } });
+      expect(wrapper.find(".attention-action").exists()).toBe(false);
+      expect(wrapper.findAll(".host-short").map((el) => el.text())).toEqual(["a"]);
+    });
+
+    it('keeps the host list on screen while a refresh is loading', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+        vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": isoDaysAgo(0) });
+
+        const wrapper = mount(BackupStatusOverviewComponent);
+        await flushPromises();
+        expect(wrapper.findAll(".status-card")).toHaveLength(1);
+
+        // The 30-second refresh never answers; the existing tiles stay visible.
+        vi.mocked(backupApiClient.getStatus).mockReturnValue(new Promise(() => {}));
+        vi.advanceTimersByTime(30000);
+        await flushPromises();
+
+        expect(wrapper.find(".loading").exists()).toBe(false);
+        expect(wrapper.findAll(".status-card")).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not report a negative day count when a critical backup date is in the future', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({
+        "a.example.com": isoDaysAgo(-1),
+      });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      const headline = wrapper.get(".attention-headline").text();
+      expect(headline).toBe("1 of 1 host hasn\u2019t backed up with a backup date in the future");
+      expect(headline).not.toContain("-1");
+      expect(wrapper.get(".attention-detail").text()).toContain("in the future");
+    });
+
+    it('keeps existing tiles visible and shows an error banner when a background refresh fails', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+        vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": isoDaysAgo(0) });
+
+        const wrapper = mount(BackupStatusOverviewComponent);
+        await flushPromises();
+        expect(wrapper.findAll(".status-card")).toHaveLength(1);
+
+        vi.mocked(backupApiClient.getStatus).mockRejectedValue(new Error("network down"));
+        vi.advanceTimersByTime(30000);
+        await flushPromises();
+
+        expect(wrapper.find(".error").exists()).toBe(false);
+        expect(wrapper.findAll(".status-card")).toHaveLength(1);
+        expect(wrapper.get(".action-message").text()).toContain("network down");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('treats a backup dated today as healthy just after local midnight', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date(2026, 11, 19, 0, 30, 0));
+        const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+        vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": "2026-12-19" });
+
+        const wrapper = mount(BackupStatusOverviewComponent);
+        await flushPromises();
+
+        expect(wrapper.get(".card-meta").text()).toContain("Today");
+        expect(wrapper.find(".attention-banner").exists()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('treats an impossible calendar date as invalid instead of rolling it over', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": "2026-02-31" });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      expect(wrapper.get(".card-meta").text()).toContain("Invalid date");
+    });
+
+    it('groups critical backups on the same calendar day even when their date strings differ', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      const sixDaysAgo = isoDaysAgo(6);
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({
+        "a.example.com": sixDaysAgo,
+        "b.example.com": `${sixDaysAgo}T00:00:00`,
+      });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      expect(wrapper.get(".attention-headline").text()).toBe("2 of 2 hosts haven\u2019t backed up in 6 days");
+      expect(wrapper.get(".attention-detail").text()).toContain("they stopped together");
+    });
+  });
 });

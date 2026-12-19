@@ -85,7 +85,7 @@ function handleClick() {
 
 .btn-primary {
   background-color: var(--accent-primary);
-  color: var(--text-primary);
+  color: var(--text-on-accent);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -118,7 +118,7 @@ function handleClick() {
 
 .btn-danger {
   background-color: var(--status-error);
-  color: var(--text-primary);
+  color: var(--text-on-accent);
 }
 
 .btn-danger:hover:not(:disabled) {
