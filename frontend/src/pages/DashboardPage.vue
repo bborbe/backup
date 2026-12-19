@@ -66,11 +66,25 @@ async function loadStatus() {
 function getStatusCategory(date: string): 'healthy' | 'warning' | 'critical' {
   if (!date || date === "") return "critical";
 
-  const backupDate = new Date(date);
-  if (isNaN(backupDate.getTime())) return "critical";
+  let backupDate: Date;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (dateOnly) {
+    const year = Number(dateOnly[1]);
+    const month = Number(dateOnly[2]) - 1;
+    const day = Number(dateOnly[3]);
+    backupDate = new Date(year, month, day);
+    if (backupDate.getFullYear() !== year || backupDate.getMonth() !== month || backupDate.getDate() !== day) {
+      return "critical";
+    }
+  } else {
+    backupDate = new Date(date);
+    if (isNaN(backupDate.getTime())) return "critical";
+  }
 
   const now = new Date();
-  const daysDiff = Math.floor((now.getTime() - backupDate.getTime()) / (1000 * 60 * 60 * 24));
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const backupUtc = Date.UTC(backupDate.getFullYear(), backupDate.getMonth(), backupDate.getDate());
+  const daysDiff = Math.round((todayUtc - backupUtc) / (1000 * 60 * 60 * 24));
 
   if (daysDiff === 0) return "healthy";
   if (daysDiff === 1) return "warning";

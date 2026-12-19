@@ -401,5 +401,69 @@ describe('BackupStatusOverviewComponent', () => {
       expect(headline).not.toContain("-1");
       expect(wrapper.get(".attention-detail").text()).toContain("in the future");
     });
+
+    it('keeps existing tiles visible and shows an error banner when a background refresh fails', async () => {
+      vi.useFakeTimers();
+      try {
+        const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+        vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": isoDaysAgo(0) });
+
+        const wrapper = mount(BackupStatusOverviewComponent);
+        await flushPromises();
+        expect(wrapper.findAll(".status-card")).toHaveLength(1);
+
+        vi.mocked(backupApiClient.getStatus).mockRejectedValue(new Error("network down"));
+        vi.advanceTimersByTime(30000);
+        await flushPromises();
+
+        expect(wrapper.find(".error").exists()).toBe(false);
+        expect(wrapper.findAll(".status-card")).toHaveLength(1);
+        expect(wrapper.get(".action-message").text()).toContain("network down");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('treats a backup dated today as healthy just after local midnight', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date(2026, 11, 19, 0, 30, 0));
+        const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+        vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": "2026-12-19" });
+
+        const wrapper = mount(BackupStatusOverviewComponent);
+        await flushPromises();
+
+        expect(wrapper.get(".card-meta").text()).toContain("Today");
+        expect(wrapper.find(".attention-banner").exists()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('treats an impossible calendar date as invalid instead of rolling it over', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "a.example.com": "2026-02-31" });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      expect(wrapper.get(".card-meta").text()).toContain("Invalid date");
+    });
+
+    it('groups critical backups on the same calendar day even when their date strings differ', async () => {
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      const sixDaysAgo = isoDaysAgo(6);
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({
+        "a.example.com": sixDaysAgo,
+        "b.example.com": `${sixDaysAgo}T00:00:00`,
+      });
+
+      const wrapper = mount(BackupStatusOverviewComponent);
+      await flushPromises();
+
+      expect(wrapper.get(".attention-headline").text()).toBe("2 of 2 hosts haven\u2019t backed up in 6 days");
+      expect(wrapper.get(".attention-detail").text()).toContain("they stopped together");
+    });
   });
 });

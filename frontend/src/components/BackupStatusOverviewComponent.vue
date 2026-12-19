@@ -114,7 +114,14 @@ function parseDate(date: string): Date | null {
 
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (dateOnly) {
-    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    const year = Number(dateOnly[1]);
+    const month = Number(dateOnly[2]) - 1;
+    const day = Number(dateOnly[3]);
+    const parsed = new Date(year, month, day);
+    if (parsed.getFullYear() !== year || parsed.getMonth() !== month || parsed.getDate() !== day) {
+      return null;
+    }
+    return parsed;
   }
 
   const parsed = new Date(date);
@@ -122,15 +129,22 @@ function parseDate(date: string): Date | null {
   return parsed;
 }
 
-/** Whole local calendar days since the backup date, or null when there is no usable date. */
-function daysSince(date: string): number | null {
+/** UTC-midnight timestamp of the backup's local calendar day, or null when unusable. */
+function calendarDayNumber(date: string): number | null {
   const backupDate = parseDate(date);
   if (!backupDate) return null;
 
+  return Date.UTC(backupDate.getFullYear(), backupDate.getMonth(), backupDate.getDate());
+}
+
+/** Whole local calendar days since the backup date, or null when there is no usable date. */
+function daysSince(date: string): number | null {
+  const backupDay = calendarDayNumber(date);
+  if (backupDay === null) return null;
+
   const now = new Date();
   const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const backupUtc = Date.UTC(backupDate.getFullYear(), backupDate.getMonth(), backupDate.getDate());
-  return Math.round((todayUtc - backupUtc) / MS_PER_DAY);
+  return Math.round((todayUtc - backupDay) / MS_PER_DAY);
 }
 
 function getStatusCategory(date: string): StatusCategory {
@@ -208,12 +222,14 @@ const attention = computed(() => {
   const total = allRows.value.length;
   const verb = critical.length === 1 ? "hasn\u2019t" : "haven\u2019t";
   const subject = `${critical.length} of ${total} ${total === 1 ? "host" : "hosts"} ${verb} backed up`;
-  const dated = critical.filter((row) => row.absolute !== "");
+  const dated = critical
+    .map((row) => ({ row, day: calendarDayNumber(row.lastBackup) }))
+    .filter((entry): entry is { row: HostRow; day: number } => entry.day !== null && entry.row.absolute !== "");
   const never = critical.length - dated.length;
-  const dates = new Set(dated.map((row) => row.lastBackup));
+  const dates = new Set(dated.map((entry) => entry.day));
 
   if (never === 0 && dates.size === 1) {
-    const first = dated[0];
+    const first = dated[0].row;
     const days = daysSince(first.lastBackup);
     if (days !== null && days < 0) {
       return {
@@ -232,7 +248,7 @@ const attention = computed(() => {
 
   const parts: string[] = [];
   if (dated.length > 0) {
-    const oldest = dated.reduce((a, b) => (a.lastBackup <= b.lastBackup ? a : b));
+    const oldest = dated.reduce((a, b) => (a.day <= b.day ? a : b)).row;
     parts.push(`Oldest backup: ${oldest.relative} (${oldest.shortName}, ${oldest.absolute}).`);
   }
   if (never > 0) {
@@ -415,6 +431,19 @@ defineExpose({
     </div>
     
     <div
+      v-if="loadingState.error && allRows.length > 0"
+      class="action-message status-error"
+    >
+      Error: {{ loadingState.error }}
+      <button
+        class="retry-btn"
+        @click="loadStatus"
+      >
+        Retry
+      </button>
+    </div>
+
+    <div
       v-if="loadingState.isLoading && allRows.length === 0"
       class="loading"
     >
@@ -422,7 +451,7 @@ defineExpose({
     </div>
     
     <div
-      v-else-if="loadingState.error"
+      v-else-if="loadingState.error && allRows.length === 0"
       class="error"
     >
       Error: {{ loadingState.error }}
@@ -634,7 +663,7 @@ defineExpose({
   margin-left: var(--spacing-md);
   padding: var(--spacing-xs) var(--spacing-sm);
   background-color: var(--accent-primary);
-  color: #fff;
+  color: var(--text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -656,9 +685,9 @@ defineExpose({
 .status-card {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--spacing-sm);
   min-height: 4.75rem;
-  padding: 0.625rem 0.75rem;
+  padding: var(--spacing-sm) var(--spacing-md);
   border: 1px solid var(--border-primary);
   border-left: 3px solid var(--border-primary);
   border-radius: 8px;
@@ -729,7 +758,7 @@ defineExpose({
 
 .card-actions {
   display: flex;
-  gap: 0.375rem;
+  gap: var(--spacing-xs);
   flex-shrink: 0;
 }
 

@@ -38,6 +38,7 @@ import { RouterView } from "vue-router";
   --text-secondary: var(--muted);
   --text-muted: var(--muted);
   --text-inverse: var(--bg);
+  --text-on-accent: #ffffff;
 
   /* Border Colors */
   --border-primary: var(--border);

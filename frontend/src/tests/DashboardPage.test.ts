@@ -86,4 +86,31 @@ describe('DashboardPage', () => {
     expect(shownHosts(wrapper)).toEqual(["crit-a", "crit-b"]);
     expect(chip(wrapper, "critical").attributes("aria-pressed")).toBe("true");
   });
+
+  it('counts a backup dated today as healthy just after local midnight', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 19, 0, 30, 0));
+      const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+      vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "ok.example.com": "2026-12-19" });
+
+      const wrapper = mount(DashboardPage);
+      await flushPromises();
+
+      expect(chip(wrapper, "healthy").attributes("aria-label")).toBe("Healthy: 1 host");
+      expect(shownHosts(wrapper)).toEqual(["ok"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('counts an impossible calendar date as critical', async () => {
+    const { backupApiClient } = await import('../lib/BackupApiClient.ts');
+    vi.mocked(backupApiClient.getStatus).mockResolvedValue({ "bad.example.com": "2026-02-31" });
+
+    const wrapper = mount(DashboardPage);
+    await flushPromises();
+
+    expect(chip(wrapper, "critical").attributes("aria-label")).toBe("Critical: 1 host");
+  });
 });
