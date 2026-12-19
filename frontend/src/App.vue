@@ -8,53 +8,67 @@ import { RouterView } from "vue-router";
 
 <style>
 :root {
+  color-scheme: dark;
+
+  /* House palette — the nine base tokens shared by every local web UI.
+     Everything below is expressed in terms of these. */
+  --bg: #111418;
+  --panel: #1a1f26;
+  --border: #2a3038;
+  --text: #e8edf2;
+  --muted: #8b95a3;
+  --accent: #4f8cff;
+  --ok: #38c172;
+  --warn: #d08b5b;
+  --err: #e55b5b;
+
   /* Core Backgrounds */
-  --bg-primary: #1a1a1a;
-  --bg-secondary: #252525;
-  --bg-tertiary: #2d2d2d;
-  --bg-quaternary: #363636;
-  
+  --bg-primary: var(--bg);
+  --bg-secondary: color-mix(in srgb, var(--bg) 50%, var(--panel));
+  --bg-tertiary: var(--panel);
+  --bg-quaternary: color-mix(in srgb, var(--panel) 80%, var(--border));
+
   /* Interactive Backgrounds */
-  --bg-hover: #3a3a3a;
-  --bg-active: #404040;
-  --bg-selected: #2d4a6b;
-  
+  --bg-hover: color-mix(in srgb, var(--panel) 60%, var(--border));
+  --bg-active: var(--border);
+  --bg-selected: color-mix(in srgb, var(--accent) 20%, var(--panel));
+
   /* Text Colors */
-  --text-primary: #ffffff;
-  --text-secondary: #b4b4b4;
-  --text-muted: #7a7a7a;
-  --text-inverse: #1a1a1a;
-  
+  --text-primary: var(--text);
+  --text-secondary: var(--muted);
+  --text-muted: var(--muted);
+  --text-inverse: var(--bg);
+
   /* Border Colors */
-  --border-primary: #3a3a3a;
-  --border-secondary: #2d2d2d;
-  --border-accent: #4a4a4a;
-  
+  --border-primary: var(--border);
+  --border-secondary: var(--border);
+  --border-accent: color-mix(in srgb, var(--border) 60%, var(--muted));
+
   /* Status Colors */
-  --status-success: #00d4aa;
-  --status-success-bg: #0d2818;
-  --status-success-border: #1a4731;
-  
-  --status-warning: #ff9500;
-  --status-warning-bg: #2d1a00;
-  --status-warning-border: #4a2c00;
-  
-  --status-error: #ff4757;
-  --status-error-bg: #2d0a0d;
-  --status-error-border: #4a141a;
-  
+  --status-success: var(--ok);
+  --status-success-bg: color-mix(in srgb, var(--ok) 12%, transparent);
+  --status-success-border: color-mix(in srgb, var(--ok) 40%, transparent);
+
+  --status-warning: var(--warn);
+  --status-warning-bg: color-mix(in srgb, var(--warn) 12%, transparent);
+  --status-warning-border: color-mix(in srgb, var(--warn) 40%, transparent);
+
+  --status-error: var(--err);
+  --status-error-bg: color-mix(in srgb, var(--err) 12%, transparent);
+  --status-error-border: color-mix(in srgb, var(--err) 40%, transparent);
+
   /* Financial Colors (positive/negative values) */
-  --financial-positive: #00d4aa;
-  --financial-negative: #ff4757;
-  --financial-neutral: #6c757d;
-  
+  --financial-positive: var(--ok);
+  --financial-negative: var(--err);
+  --financial-neutral: var(--muted);
+
   /* Interactive Colors */
-  --accent-primary: #4a9eff;
-  --accent-primary-hover: #3d8bef;
-  --accent-primary-active: #2d7adf;
-  
-  --accent-secondary: #6c757d;
-  --accent-secondary-hover: #5a6268;
+  --accent-primary: var(--accent);
+  --accent-primary-hover: color-mix(in srgb, var(--accent) 88%, black);
+  --accent-primary-active: color-mix(in srgb, var(--accent) 76%, black);
+
+  --accent-secondary: var(--muted);
+  --accent-secondary-hover: color-mix(in srgb, var(--muted) 85%, black);
   
   /* Spacing System */
   --spacing-xs: 0.25rem;
