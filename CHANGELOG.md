@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v3.15.0
 
 - feat: redesign the dashboard as compact host tiles sorted critical first, with a counts strip, an attention banner naming the shared failure date, short hostnames with a muted domain, the calendar date beside the relative age, quiet icon actions, and the house dark palette
 - chore: bump transitive dev dependency semver 7.8.5 -> 7.8.6 to clear GHSA-rfgr-cjwv-66j6 flagged by osv-scanner in make precommit
