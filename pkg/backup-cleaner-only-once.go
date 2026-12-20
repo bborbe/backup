@@ -9,6 +9,8 @@ import (
 	stderrors "errors"
 	"sync"
 
+	"github.com/bborbe/errors"
+	"github.com/bborbe/run"
 	"github.com/golang/glog"
 
 	v1 "github.com/bborbe/backup/k8s/apis/backup.benjamin-borbe.de/v1"
@@ -61,14 +63,18 @@ func (b *backupCleanerOnlyOnce) TriggerCleanup(
 	if err := b.acquire(); err != nil {
 		return err
 	}
-	go func() {
+	backgroundRunner := run.NewBackgroundRunner(ctx)
+	if err := backgroundRunner.Run(func(ctx context.Context) error {
 		defer b.release()
 		if err := b.backupCleaner.Clean(ctx, backupHost); err != nil {
-			glog.Warningf("cleanup %s failed: %v", backupHost, err)
-			return
+			return errors.Wrapf(ctx, err, "cleanup %s failed", backupHost)
 		}
 		glog.V(2).Infof("cleanup %s completed", backupHost)
-	}()
+		return nil
+	}); err != nil {
+		b.release()
+		return errors.Wrapf(ctx, err, "trigger cleanup %s failed", backupHost)
+	}
 	return nil
 }
 

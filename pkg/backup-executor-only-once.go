@@ -9,6 +9,8 @@ import (
 	stderrors "errors"
 	"sync"
 
+	"github.com/bborbe/errors"
+	"github.com/bborbe/run"
 	"github.com/golang/glog"
 
 	v1 "github.com/bborbe/backup/k8s/apis/backup.benjamin-borbe.de/v1"
@@ -58,14 +60,18 @@ func (b *backupExectuorOnlyOnce) TriggerBackup(ctx context.Context, target v1.Ba
 	if err := b.acquire(); err != nil {
 		return err
 	}
-	go func() {
+	backgroundRunner := run.NewBackgroundRunner(ctx)
+	if err := backgroundRunner.Run(func(ctx context.Context) error {
 		defer b.release()
 		if err := b.backupExectuor.Backup(ctx, target); err != nil {
-			glog.Warningf("backup %s failed: %v", target.Host, err)
-			return
+			return errors.Wrapf(ctx, err, "backup %s failed", target.Host)
 		}
 		glog.V(2).Infof("backup %s completed", target.Host)
-	}()
+		return nil
+	}); err != nil {
+		b.release()
+		return errors.Wrapf(ctx, err, "trigger backup %s failed", target.Host)
+	}
 	return nil
 }
 
