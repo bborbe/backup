@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v3.16.0
 
 - fix: per-host `POST /backup/{name}` and `POST /cleanup/{name}` now start the work in the background and respond immediately instead of blocking for the full rsync/cleanup, which made the dashboard hit its 10s axios timeout while the run kept going; 409 `BACKUP_ALREADY_RUNNING` / `CLEANUP_ALREADY_RUNNING` conflicts are still returned synchronously
 
