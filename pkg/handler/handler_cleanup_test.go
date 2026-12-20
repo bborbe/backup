@@ -27,14 +27,14 @@ var _ = Describe("CleanupHandler", func() {
 	var ctx context.Context
 	var router *muxlib.Router
 	var mockTargetFinder *mocks.TargetFinder
-	var mockBackupCleaner *mocks.BackupCleaner
+	var mockCleanupTrigger *mocks.CleanupTrigger
 	var target *v1.Target
 	var recorder *httptest.ResponseRecorder
 
 	BeforeEach(func() {
 		ctx = context.Background()
 		mockTargetFinder = &mocks.TargetFinder{}
-		mockBackupCleaner = &mocks.BackupCleaner{}
+		mockCleanupTrigger = &mocks.CleanupTrigger{}
 
 		target = &v1.Target{
 			ObjectMeta: metav1.ObjectMeta{
@@ -49,7 +49,7 @@ var _ = Describe("CleanupHandler", func() {
 			},
 		}
 
-		h := handler.NewCleanupHandler(mockTargetFinder, mockBackupCleaner)
+		h := handler.NewCleanupHandler(mockTargetFinder, mockCleanupTrigger)
 		router = muxlib.NewRouter()
 		router.Path("/cleanup/{name}").Handler(libhttp.NewJSONErrorHandler(h))
 		recorder = httptest.NewRecorder()
@@ -62,7 +62,7 @@ var _ = Describe("CleanupHandler", func() {
 
 		Context("direct sentinel error", func() {
 			BeforeEach(func() {
-				mockBackupCleaner.CleanReturns(pkg.CleanupAlreadyRunningError)
+				mockCleanupTrigger.TriggerCleanupReturns(pkg.CleanupAlreadyRunningError)
 			})
 
 			It("returns 409 Conflict", func() {
@@ -109,7 +109,7 @@ var _ = Describe("CleanupHandler", func() {
 
 		Context("wrapped sentinel error", func() {
 			BeforeEach(func() {
-				mockBackupCleaner.CleanReturns(
+				mockCleanupTrigger.TriggerCleanupReturns(
 					bberrors.Wrapf(ctx, pkg.CleanupAlreadyRunningError, "wrapped"),
 				)
 			})
@@ -160,7 +160,7 @@ var _ = Describe("CleanupHandler", func() {
 	Context("generic error", func() {
 		BeforeEach(func() {
 			mockTargetFinder.TargetReturns(target, nil)
-			mockBackupCleaner.CleanReturns(errors.New("disk on fire"))
+			mockCleanupTrigger.TriggerCleanupReturns(errors.New("disk on fire"))
 		})
 
 		It("returns 500 Internal Server Error", func() {
@@ -190,14 +190,14 @@ var _ = Describe("CleanupHandler", func() {
 		It("does not call backup cleaner", func() {
 			req := httptest.NewRequest(http.MethodPost, "/cleanup/test-target", nil)
 			router.ServeHTTP(recorder, req)
-			Expect(mockBackupCleaner.CleanCallCount()).To(Equal(0))
+			Expect(mockCleanupTrigger.TriggerCleanupCallCount()).To(Equal(0))
 		})
 	})
 
 	Context("successful cleanup", func() {
 		BeforeEach(func() {
 			mockTargetFinder.TargetReturns(target, nil)
-			mockBackupCleaner.CleanReturns(nil)
+			mockCleanupTrigger.TriggerCleanupReturns(nil)
 		})
 
 		It("returns 200 OK", func() {
@@ -209,7 +209,7 @@ var _ = Describe("CleanupHandler", func() {
 		It("returns completion message", func() {
 			req := httptest.NewRequest(http.MethodPost, "/cleanup/test-target", nil)
 			router.ServeHTTP(recorder, req)
-			Expect(recorder.Body.String()).To(ContainSubstring("cleanup test-target completed"))
+			Expect(recorder.Body.String()).To(ContainSubstring("cleanup test-target triggered"))
 		})
 	})
 })

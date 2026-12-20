@@ -22,7 +22,7 @@ const ErrorCodeBackupAlreadyRunning = "BACKUP_ALREADY_RUNNING"
 
 func NewBackupHandler(
 	targetFinder pkg.TargetFinder,
-	backupExectuor pkg.BackupExectuor,
+	backupTrigger pkg.BackupTrigger,
 ) libhttp.WithError {
 	return libhttp.WithErrorFunc(
 		func(ctx context.Context, resp http.ResponseWriter, req *http.Request) error {
@@ -33,7 +33,11 @@ func NewBackupHandler(
 				return err
 			}
 
-			if err := backupExectuor.Backup(ctx, target.Spec); err != nil {
+			// Detach from the request context: the backup outlives the HTTP response.
+			if err := backupTrigger.TriggerBackup(
+				context.WithoutCancel(ctx),
+				target.Spec,
+			); err != nil {
 				if errors.Is(err, pkg.BackupAlreadyRunningError) {
 					return libhttp.WrapWithCode(
 						bberrors.Errorf(ctx, "backup for %s is already running", target.Spec.Host),
@@ -43,7 +47,7 @@ func NewBackupHandler(
 				}
 				return bberrors.Wrapf(ctx, err, "backup %s failed", target.Name)
 			}
-			_, _ = libhttp.WriteAndGlog(resp, "backup %s completed", target.Name)
+			_, _ = libhttp.WriteAndGlog(resp, "backup %s triggered", target.Name)
 			return nil
 		},
 	)

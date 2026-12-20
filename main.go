@@ -151,8 +151,8 @@ func (a *application) createSetupResourceDefinition(
 
 func (a *application) createHttpServer(
 	sentryClient libsentry.Client,
-	backupExectuor pkg.BackupExectuor,
-	backupCleaner pkg.BackupCleaner,
+	backupExectuor pkg.BackupExectuorTrigger,
+	backupCleaner pkg.BackupCleanerTrigger,
 	backupClientset pkg.BackupClientset,
 	apiextensionClientset libk8s.ApiextensionsInterface,
 ) run.Func {

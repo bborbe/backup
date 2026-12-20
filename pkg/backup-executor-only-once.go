@@ -9,14 +9,32 @@ import (
 	stderrors "errors"
 	"sync"
 
+	"github.com/golang/glog"
+
 	v1 "github.com/bborbe/backup/k8s/apis/backup.benjamin-borbe.de/v1"
 )
 
 var BackupAlreadyRunningError = stderrors.New("backup already running")
 
+//counterfeiter:generate -o ../mocks/backup-trigger.go --fake-name BackupTrigger . BackupTrigger
+
+// BackupTrigger starts a backup in the background and returns immediately.
+type BackupTrigger interface {
+	// TriggerBackup starts the backup in the background. It returns
+	// BackupAlreadyRunningError when a backup is already running.
+	TriggerBackup(ctx context.Context, target v1.BackupSpec) error
+}
+
+// BackupExectuorTrigger is the only-once backup executor: synchronous Backup for the cron,
+// background TriggerBackup for per-host HTTP triggers.
+type BackupExectuorTrigger interface {
+	BackupExectuor
+	BackupTrigger
+}
+
 func NewBackupExectuorOnlyOnce(
 	backupExectuor BackupExectuor,
-) BackupExectuor {
+) BackupExectuorTrigger {
 	return &backupExectuorOnlyOnce{
 		backupExectuor: backupExectuor,
 	}
@@ -29,16 +47,40 @@ type backupExectuorOnlyOnce struct {
 }
 
 func (b *backupExectuorOnlyOnce) Backup(ctx context.Context, target v1.BackupSpec) error {
+	if err := b.acquire(); err != nil {
+		return err
+	}
+	defer b.release()
+	return b.backupExectuor.Backup(ctx, target)
+}
+
+func (b *backupExectuorOnlyOnce) TriggerBackup(ctx context.Context, target v1.BackupSpec) error {
+	if err := b.acquire(); err != nil {
+		return err
+	}
+	go func() {
+		defer b.release()
+		if err := b.backupExectuor.Backup(ctx, target); err != nil {
+			glog.Warningf("backup %s failed: %v", target.Host, err)
+			return
+		}
+		glog.V(2).Infof("backup %s completed", target.Host)
+	}()
+	return nil
+}
+
+func (b *backupExectuorOnlyOnce) acquire() error {
 	b.mux.Lock()
+	defer b.mux.Unlock()
 	if b.running {
-		b.mux.Unlock()
 		return BackupAlreadyRunningError
 	}
 	b.running = true
-	b.mux.Unlock()
-	err := b.backupExectuor.Backup(ctx, target)
+	return nil
+}
+
+func (b *backupExectuorOnlyOnce) release() {
 	b.mux.Lock()
 	b.running = false
 	b.mux.Unlock()
-	return err
 }

@@ -22,7 +22,7 @@ const ErrorCodeCleanupAlreadyRunning = "CLEANUP_ALREADY_RUNNING"
 
 func NewCleanupHandler(
 	targetFinder pkg.TargetFinder,
-	cleanupExectuor pkg.BackupCleaner,
+	cleanupTrigger pkg.CleanupTrigger,
 ) libhttp.WithError {
 	return libhttp.WithErrorFunc(
 		func(ctx context.Context, resp http.ResponseWriter, req *http.Request) error {
@@ -31,7 +31,11 @@ func NewCleanupHandler(
 			if err != nil {
 				return err
 			}
-			if err := cleanupExectuor.Clean(ctx, target.Spec.Host); err != nil {
+			// Detach from the request context: the cleanup outlives the HTTP response.
+			if err := cleanupTrigger.TriggerCleanup(
+				context.WithoutCancel(ctx),
+				target.Spec.Host,
+			); err != nil {
 				if errors.Is(err, pkg.CleanupAlreadyRunningError) {
 					return libhttp.WrapWithCode(
 						bberrors.Errorf(ctx, "cleanup for %s is already running", target.Spec.Host),
@@ -41,7 +45,7 @@ func NewCleanupHandler(
 				}
 				return bberrors.Wrapf(ctx, err, "cleanup %s failed", target.Name)
 			}
-			libhttp.WriteAndGlog(resp, "cleanup %s completed", target.Name)
+			libhttp.WriteAndGlog(resp, "cleanup %s triggered", target.Name)
 			return nil
 		},
 	)
