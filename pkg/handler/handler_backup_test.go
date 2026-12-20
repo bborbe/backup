@@ -27,14 +27,14 @@ var _ = Describe("BackupHandler", func() {
 	var ctx context.Context
 	var router *muxlib.Router
 	var mockTargetFinder *mocks.TargetFinder
-	var mockBackupExecutor *mocks.BackupExecutor
+	var mockBackupTrigger *mocks.BackupTrigger
 	var target *v1.Target
 	var recorder *httptest.ResponseRecorder
 
 	BeforeEach(func() {
 		ctx = context.Background()
 		mockTargetFinder = &mocks.TargetFinder{}
-		mockBackupExecutor = &mocks.BackupExecutor{}
+		mockBackupTrigger = &mocks.BackupTrigger{}
 
 		target = &v1.Target{
 			ObjectMeta: metav1.ObjectMeta{
@@ -49,7 +49,7 @@ var _ = Describe("BackupHandler", func() {
 			},
 		}
 
-		h := handler.NewBackupHandler(mockTargetFinder, mockBackupExecutor)
+		h := handler.NewBackupHandler(mockTargetFinder, mockBackupTrigger)
 		router = muxlib.NewRouter()
 		router.Path("/backup/{name}").Handler(libhttp.NewJSONErrorHandler(h))
 		recorder = httptest.NewRecorder()
@@ -62,7 +62,7 @@ var _ = Describe("BackupHandler", func() {
 
 		Context("direct sentinel error", func() {
 			BeforeEach(func() {
-				mockBackupExecutor.BackupReturns(pkg.BackupAlreadyRunningError)
+				mockBackupTrigger.TriggerBackupReturns(pkg.BackupAlreadyRunningError)
 			})
 
 			It("returns 409 Conflict", func() {
@@ -107,7 +107,7 @@ var _ = Describe("BackupHandler", func() {
 
 		Context("wrapped sentinel error", func() {
 			BeforeEach(func() {
-				mockBackupExecutor.BackupReturns(
+				mockBackupTrigger.TriggerBackupReturns(
 					bberrors.Wrapf(ctx, pkg.BackupAlreadyRunningError, "wrapped"),
 				)
 			})
@@ -156,7 +156,7 @@ var _ = Describe("BackupHandler", func() {
 	Context("generic error", func() {
 		BeforeEach(func() {
 			mockTargetFinder.TargetReturns(target, nil)
-			mockBackupExecutor.BackupReturns(errors.New("disk on fire"))
+			mockBackupTrigger.TriggerBackupReturns(errors.New("disk on fire"))
 		})
 
 		It("returns 500 Internal Server Error", func() {
@@ -186,14 +186,14 @@ var _ = Describe("BackupHandler", func() {
 		It("does not call backup executor", func() {
 			req := httptest.NewRequest(http.MethodPost, "/backup/test-target", nil)
 			router.ServeHTTP(recorder, req)
-			Expect(mockBackupExecutor.BackupCallCount()).To(Equal(0))
+			Expect(mockBackupTrigger.TriggerBackupCallCount()).To(Equal(0))
 		})
 	})
 
 	Context("successful backup", func() {
 		BeforeEach(func() {
 			mockTargetFinder.TargetReturns(target, nil)
-			mockBackupExecutor.BackupReturns(nil)
+			mockBackupTrigger.TriggerBackupReturns(nil)
 		})
 
 		It("returns 200 OK", func() {
@@ -205,7 +205,7 @@ var _ = Describe("BackupHandler", func() {
 		It("returns completion message", func() {
 			req := httptest.NewRequest(http.MethodPost, "/backup/test-target", nil)
 			router.ServeHTTP(recorder, req)
-			Expect(recorder.Body.String()).To(ContainSubstring("backup test-target completed"))
+			Expect(recorder.Body.String()).To(ContainSubstring("backup test-target triggered"))
 		})
 	})
 })

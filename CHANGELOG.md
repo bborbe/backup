@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: per-host `POST /backup/{name}` and `POST /cleanup/{name}` now start the work in the background and respond immediately instead of blocking for the full rsync/cleanup, which made the dashboard hit its 10s axios timeout while the run kept going; 409 `BACKUP_ALREADY_RUNNING` / `CLEANUP_ALREADY_RUNNING` conflicts are still returned synchronously
+
 ## v3.15.0
 
 - feat: redesign the dashboard as compact host tiles sorted critical first, with a counts strip, an attention banner naming the shared failure date, short hostnames with a muted domain, the calendar date beside the relative age, quiet icon actions, and the house dark palette

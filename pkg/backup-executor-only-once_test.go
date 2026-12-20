@@ -203,3 +203,77 @@ var _ = Describe("BackupExecutorOnlyOnce", func() {
 		})
 	})
 })
+
+var _ = Describe("BackupExecutorOnlyOnce TriggerBackup", func() {
+	var ctx context.Context
+	var backupSpec v1.BackupSpec
+	var mockBackupExecutor *mocks.BackupExecutor
+	var backupExecutorOnlyOnce pkg.BackupExectuorTrigger
+	var started chan struct{}
+	var release chan struct{}
+	var startOnce *sync.Once
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		backupSpec = v1.BackupSpec{
+			Host: "test-host.example.com",
+			Port: 22,
+			User: "root",
+			Dirs: v1.BackupDirs{"/data"},
+		}
+		mockBackupExecutor = &mocks.BackupExecutor{}
+		backupExecutorOnlyOnce = pkg.NewBackupExectuorOnlyOnce(mockBackupExecutor)
+		started = make(chan struct{})
+		release = make(chan struct{})
+		startOnce = &sync.Once{}
+		mockBackupExecutor.BackupStub = func(ctx context.Context, spec v1.BackupSpec) error {
+			startOnce.Do(func() { close(started) })
+			<-release
+			return nil
+		}
+	})
+
+	It("returns nil immediately while the backup is still running", func() {
+		Expect(backupExecutorOnlyOnce.TriggerBackup(ctx, backupSpec)).To(BeNil())
+		Eventually(started).Should(BeClosed())
+		Expect(mockBackupExecutor.BackupCallCount()).To(Equal(1))
+		close(release)
+	})
+
+	It("passes ctx and spec to the underlying executor", func() {
+		Expect(backupExecutorOnlyOnce.TriggerBackup(ctx, backupSpec)).To(BeNil())
+		Eventually(mockBackupExecutor.BackupCallCount).Should(Equal(1))
+		actualCtx, actualSpec := mockBackupExecutor.BackupArgsForCall(0)
+		Expect(actualCtx).To(Equal(ctx))
+		Expect(actualSpec).To(Equal(backupSpec))
+		close(release)
+	})
+
+	It("returns BackupAlreadyRunningError while a triggered backup is running", func() {
+		Expect(backupExecutorOnlyOnce.TriggerBackup(ctx, backupSpec)).To(BeNil())
+		Eventually(started).Should(BeClosed())
+		err := backupExecutorOnlyOnce.TriggerBackup(ctx, backupSpec)
+		Expect(bberrors.Is(err, pkg.BackupAlreadyRunningError)).To(BeTrue())
+		Expect(mockBackupExecutor.BackupCallCount()).To(Equal(1))
+		close(release)
+	})
+
+	It("allows another trigger after the running backup completes", func() {
+		Expect(backupExecutorOnlyOnce.TriggerBackup(ctx, backupSpec)).To(BeNil())
+		Eventually(started).Should(BeClosed())
+		close(release)
+		Eventually(func() error {
+			return backupExecutorOnlyOnce.TriggerBackup(ctx, backupSpec)
+		}).Should(BeNil())
+		Eventually(mockBackupExecutor.BackupCallCount).Should(Equal(2))
+	})
+
+	It("releases the lock when the background backup fails", func() {
+		mockBackupExecutor.BackupReturns(errors.New("backup failed"))
+		Expect(backupExecutorOnlyOnce.TriggerBackup(ctx, backupSpec)).To(BeNil())
+		Eventually(func() error {
+			return backupExecutorOnlyOnce.TriggerBackup(ctx, backupSpec)
+		}).Should(BeNil())
+		Eventually(mockBackupExecutor.BackupCallCount).Should(Equal(2))
+	})
+})

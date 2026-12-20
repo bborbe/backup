@@ -137,7 +137,7 @@ func CreateBackupExectuor(
 	currentTimeGetter libtime.CurrentTimeGetter,
 	backupRootDirectory pkg.Path,
 	sshPrivateKey pkg.SSHPrivateKey,
-) pkg.BackupExectuor {
+) pkg.BackupExectuorTrigger {
 	return pkg.NewBackupExectuorOnlyOnce(
 		pkg.NewBackupExectuor(
 			currentTimeGetter,
@@ -201,7 +201,7 @@ func CreateBackupHandler(
 	backupClientset pkg.BackupClientset,
 	apiextensionsInterface libk8s.ApiextensionsInterface,
 	namespace k8s.Namespace,
-	backupExectuor pkg.BackupExectuor,
+	backupTrigger pkg.BackupTrigger,
 ) http.Handler {
 	return libhttp.NewJSONErrorHandler(
 		handler.NewBackupHandler(
@@ -210,7 +210,7 @@ func CreateBackupHandler(
 				apiextensionsInterface,
 				namespace,
 			),
-			backupExectuor,
+			backupTrigger,
 		),
 	)
 }
@@ -219,7 +219,7 @@ func CreateCleanupHandler(
 	backupClientset pkg.BackupClientset,
 	apiextensionsInterface libk8s.ApiextensionsInterface,
 	namespace k8s.Namespace,
-	backupCleaner pkg.BackupCleaner,
+	cleanupTrigger pkg.CleanupTrigger,
 ) http.Handler {
 	return libhttp.NewJSONErrorHandler(
 		handler.NewCleanupHandler(
@@ -228,7 +228,7 @@ func CreateCleanupHandler(
 				apiextensionsInterface,
 				namespace,
 			),
-			backupCleaner,
+			cleanupTrigger,
 		),
 	)
 }
@@ -238,7 +238,7 @@ func CreateBackupCleaner(
 	backupRootDirectory pkg.Path,
 	backupKeepAmount int,
 	backupCleanEnabled bool,
-) pkg.BackupCleaner {
+) pkg.BackupCleanerTrigger {
 	return pkg.NewBackupCleanerOnlyOnce(
 		pkg.NewBackupCleaner(
 			currentTimeGetter,

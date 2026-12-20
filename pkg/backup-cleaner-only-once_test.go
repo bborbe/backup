@@ -197,3 +197,72 @@ var _ = Describe("BackupCleanerOnlyOnce", func() {
 		})
 	})
 })
+
+var _ = Describe("BackupCleanerOnlyOnce TriggerCleanup", func() {
+	var ctx context.Context
+	var backupHost v1.BackupHost
+	var mockBackupCleaner *mocks.BackupCleaner
+	var backupCleanerOnlyOnce pkg.BackupCleanerTrigger
+	var started chan struct{}
+	var release chan struct{}
+	var startOnce *sync.Once
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		backupHost = "test-host.example.com"
+		mockBackupCleaner = &mocks.BackupCleaner{}
+		backupCleanerOnlyOnce = pkg.NewBackupCleanerOnlyOnce(mockBackupCleaner)
+		started = make(chan struct{})
+		release = make(chan struct{})
+		startOnce = &sync.Once{}
+		mockBackupCleaner.CleanStub = func(ctx context.Context, host v1.BackupHost) error {
+			startOnce.Do(func() { close(started) })
+			<-release
+			return nil
+		}
+	})
+
+	It("returns nil immediately while the cleanup is still running", func() {
+		Expect(backupCleanerOnlyOnce.TriggerCleanup(ctx, backupHost)).To(BeNil())
+		Eventually(started).Should(BeClosed())
+		Expect(mockBackupCleaner.CleanCallCount()).To(Equal(1))
+		close(release)
+	})
+
+	It("passes ctx and host to the underlying cleaner", func() {
+		Expect(backupCleanerOnlyOnce.TriggerCleanup(ctx, backupHost)).To(BeNil())
+		Eventually(mockBackupCleaner.CleanCallCount).Should(Equal(1))
+		actualCtx, actualHost := mockBackupCleaner.CleanArgsForCall(0)
+		Expect(actualCtx).To(Equal(ctx))
+		Expect(actualHost).To(Equal(backupHost))
+		close(release)
+	})
+
+	It("returns CleanupAlreadyRunningError while a triggered cleanup is running", func() {
+		Expect(backupCleanerOnlyOnce.TriggerCleanup(ctx, backupHost)).To(BeNil())
+		Eventually(started).Should(BeClosed())
+		err := backupCleanerOnlyOnce.TriggerCleanup(ctx, backupHost)
+		Expect(bberrors.Is(err, pkg.CleanupAlreadyRunningError)).To(BeTrue())
+		Expect(mockBackupCleaner.CleanCallCount()).To(Equal(1))
+		close(release)
+	})
+
+	It("allows another trigger after the running cleanup completes", func() {
+		Expect(backupCleanerOnlyOnce.TriggerCleanup(ctx, backupHost)).To(BeNil())
+		Eventually(started).Should(BeClosed())
+		close(release)
+		Eventually(func() error {
+			return backupCleanerOnlyOnce.TriggerCleanup(ctx, backupHost)
+		}).Should(BeNil())
+		Eventually(mockBackupCleaner.CleanCallCount).Should(Equal(2))
+	})
+
+	It("releases the lock when the background cleanup fails", func() {
+		mockBackupCleaner.CleanReturns(errors.New("cleanup failed"))
+		Expect(backupCleanerOnlyOnce.TriggerCleanup(ctx, backupHost)).To(BeNil())
+		Eventually(func() error {
+			return backupCleanerOnlyOnce.TriggerCleanup(ctx, backupHost)
+		}).Should(BeNil())
+		Eventually(mockBackupCleaner.CleanCallCount).Should(Equal(2))
+	})
+})
