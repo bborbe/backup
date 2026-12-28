@@ -8,6 +8,11 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: raise the backup container CPU limit from 1 to 4 cores; `ssh` decryption plus rsync pinned the single core (throttled in ~98% of CFS periods) and held transfers to ~1.7 Gbit/s on a 2.5 Gbit/s link
+- chore: bump transitive dev dependency parse5 8.0.1 -> 8.1.1 to clear GHSA-wp8c-jm64-5g84 flagged by osv-scanner in make precommit
+
 ## v3.16.0
 
 - fix: per-host `POST /backup/{name}` and `POST /cleanup/{name}` now start the work in the background and respond immediately instead of blocking for the full rsync/cleanup, which made the dashboard hit its 10s axios timeout while the run kept going; 409 `BACKUP_ALREADY_RUNNING` / `CLEANUP_ALREADY_RUNNING` conflicts are still returned synchronously
