@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- chore: update go module dependencies
+
 ## v3.16.1
 
 - fix: raise the backup container CPU limit from 1 to 4 cores; `ssh` decryption plus rsync pinned the single core (throttled in ~98% of CFS periods) and held transfers to ~1.7 Gbit/s on a 2.5 Gbit/s link
